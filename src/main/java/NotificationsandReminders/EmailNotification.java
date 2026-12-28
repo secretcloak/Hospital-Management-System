@@ -3,13 +3,11 @@ package NotificationsandReminders;
 import javax.mail.*;
 import javax.mail.internet.*;
 import java.util.Properties;
-import org.springframework.stereotype.Component;
 
 /**
  * Implementation of the Notifiable interface that sends email notifications
  * using the JavaMail API.
  */
-@Component
 public class EmailNotification implements Notifiable {
 
     // Configuration for Gmail SMTP server

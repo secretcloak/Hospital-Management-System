@@ -16,7 +16,7 @@ public class Administrator extends User {
     }
     
     // Setter and Getter
-    public void setJoiningDate(LocalDate JoiningDate){
+    public void setJoiningDate(LocalDate joiningDate){
         this.joiningDate = joiningDate;
     }
     public LocalDate getJoiningDate(){

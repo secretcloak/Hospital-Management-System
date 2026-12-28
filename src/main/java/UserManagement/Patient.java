@@ -4,7 +4,6 @@ import HealthDataHandling.VitalSign;
 import HealthDataHandling.VitalsDatabase;
 import DoctorPatientInteraction.MedicalHistory;
 import DoctorPatientInteraction.Feedback;
-import ChatVideoConsultation.ChatClient;
 
 
 import java.time.LocalDate;
@@ -14,7 +13,7 @@ public class Patient extends User {
     private LocalDate birthDate;
     private LocalDate admissionDate;
     private LocalDateTime appointmentDateTime;
-    private ChatClient c;
+    private final MedicalHistory medicalHistory = new MedicalHistory(this);
 
     // Patient constructor
     public Patient(String userID, String Name, String contactInfo,
@@ -32,6 +31,9 @@ public class Patient extends User {
     }
     public void setAppointmentDateTime(LocalDateTime appointmentDateTime){
         this.appointmentDateTime = appointmentDateTime;
+    }
+    public MedicalHistory getMedicalHistory(){
+        return medicalHistory;
     }
     public LocalDate getBirthDate(){
         return birthDate;
@@ -61,11 +63,6 @@ public class Patient extends User {
             AppointmentManager manager) {
         manager.requestAppointment(appointmentID, time, this, d);
     }
-    
-    public void sendMessage(String receiverID, String message) {
-            c.sendMessage(receiverID, message);
-    }
-
     
     // Patient's toString method
     @Override

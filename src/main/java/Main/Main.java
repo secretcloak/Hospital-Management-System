@@ -17,6 +17,7 @@ import ChatVideoConsultation.VideoCall;
 import EmergencyAlertSystem.EmergencyAlert;
 import EmergencyAlertSystem.AlertService;
 import EmergencyAlertSystem.VitalAlert;
+import EmergencyAlertSystem.VitalThresholdException;
 import EmergencyAlertSystem.PanicButton;
 import NotificationsandReminders.ReminderService;
 import NotificationsandReminders.EmailNotification;
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.ArrayList;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 
 public class Main {
@@ -36,14 +38,9 @@ public class Main {
     private static VitalsDatabase vitalsDb = new VitalsDatabase();
     private static AppointmentManager apptMgr = new AppointmentManager();
     private static ChatService chatServer = new ChatServer();
-    private static ReminderService reminderService = new ReminderService(new EmailNotification());
-    private static AlertService notificationService;
+    private static EmailNotification emailNotification = new EmailNotification();
+    private static ReminderService reminderService = new ReminderService(emailNotification);
 
-    static {
-        List<String> defaultRecipients = new ArrayList<>();
-        defaultRecipients.add("admin@gmail.com");
-        notificationService = new AlertService(new EmailNotification(), defaultRecipients);
-    }
     private static class AdminCredentials {
         String email;
         String password;
@@ -101,6 +98,16 @@ public class Main {
             System.out.println("Please enter a valid number!");
             scanner.nextLine();
             return -1;
+        }
+    }
+
+    private static double getDoubleInput() {
+        while (true) {
+            try {
+                return Double.parseDouble(scanner.nextLine().trim());
+            } catch (NumberFormatException e) {
+                System.out.print("Please enter a valid number: ");
+            }
         }
     }
 
@@ -179,9 +186,9 @@ public class Main {
                     break;
                 case 4:
                     try {
-                        reminderService.sendAppointmentReminder();
-                        reminderService.sendMedicationReminder();
-                        System.out.println("Reminders sent successfully!");
+                        int sent = reminderService.sendAppointmentReminder()
+                                + reminderService.sendMedicationReminder();
+                        System.out.println("Reminders sent: " + sent);
                     } catch (NotificationException e) {
                         System.out.println("Error sending reminders: " + e.getMessage());
                     }
@@ -206,7 +213,7 @@ public class Main {
             System.out.println("6. Send Email️");
             System.out.println("7. Back");
             int choice = getIntInput();
-            if (patients.isEmpty() && choice != 6) {
+            if (patients.isEmpty() && choice >= 1 && choice <= 5) {
                 System.out.println("No patients available. Ask an admin to add some!");
                 continue;
             }
@@ -265,7 +272,7 @@ public class Main {
             System.out.println("7. Send email️");
             System.out.println("8. Back");
             int choice = getIntInput();
-            if (doctors.isEmpty() && choice != 7) {
+            if (doctors.isEmpty() && choice >= 1 && choice <= 6 && choice != 3) {
                 System.out.println("No doctors available. Ask an admin to add some!");
                 continue;
             }
@@ -278,7 +285,7 @@ public class Main {
                     scheduleAppointment(apptDoctor, patient);
                     break;
                 case 3:
-                    MedicalHistory history = new MedicalHistory(patient);
+                    MedicalHistory history = patient.getMedicalHistory();
                     patient.viewFeedback(history);
                     System.out.println("Medical History:\n" + history);
                     break;
@@ -305,20 +312,8 @@ public class Main {
                         }
                         List<String> recipients = new ArrayList<>();
                         recipients.add(doctor.getContactInfo());
-                        EmailNotification emailNotification = new EmailNotification();
-                        String mesSage = "Emergency! Patient " + patient.getUserID() + " needs immediate attention.";
-                        emailNotification.sendNotification(mesSage, doctor.getContactInfo(), creds.email, creds.password);
-    // Call pressPanicButton for consistency, ignoring environment variable errors
-                        try {
-                            AlertService alertService = new AlertService(emailNotification, recipients, creds.email, creds.password);
-                            PanicButton panic = new PanicButton(patient, doctor, alertService);
-                            panic.pressPanicButton();
-                        }
-                        catch (NotificationException e) {
-                            if (!e.getMessage().equals("SMTP_USERNAME or SMTP_PASSWORD not set.")) {
-                                throw e;
-                            }
-                        }
+                        AlertService alertService = new AlertService(emailNotification, recipients, creds.email, creds.password);
+                        new PanicButton(patient, doctor, alertService).pressPanicButton();
                         System.out.println("Panic alert sent!");
                     } catch (NotificationException e) {
                         System.out.println("Error triggering panic: " + e.getMessage());
@@ -386,37 +381,25 @@ public class Main {
         VitalSign vital = createVitalSign(patient);
         patient.uploadVitals(vital, vitalsDb);
         System.out.println("Vitals uploaded successfully!");
-        try {
-            Doctor doctor = selectDoctor();
-            AdminCredentials creds = getAdminCredentials();
-
-            if (creds == null) {
-                System.out.println("Cannot send vital alert: Administrator credentials not provided.");
-                return;
-            }
-            List<String> recipients = new ArrayList<>();
-            recipients.add(doctor.getContactInfo());
-            EmailNotification emailNotification = new EmailNotification();
-            if (!EmergencyAlert.isWithinThreshold(vital)) {
-                String message = "Alert! Patient " + patient.getUserID() + "'s vital signs are abnormal: " +
-                        "HR=" + vital.getHeartRate() + ", BP=" + vital.getBloodPressure() +
-                        ", Temp=" + vital.getBodyTemperature() + ", O2=" + vital.getOxygenLevel();
-                emailNotification.sendNotification(message, doctor.getContactInfo(), creds.email, creds.password);
-            }
-            // Call checkVitals for logging or side effects, ignoring environment variable errors
-            try {
-                AlertService alertService = new AlertService(emailNotification, recipients, creds.email, creds.password);
-                VitalAlert alert = new VitalAlert(patient, vital, alertService);
-                alert.checkVitals();
-            }
-            catch (NotificationException e) {
-                if (!e.getMessage().equals("SMTP_USERNAME or SMTP_PASSWORD not set.")) {
-                    throw e;
-                }
-            }
+        if (EmergencyAlert.isWithinThreshold(vital)) {
+            return;
         }
-        catch (Exception e) {
-            System.out.println(" Error checking vitals: " + e.getMessage());
+        System.out.println("These vitals are outside the safe range. Choose a doctor to alert.");
+        Doctor doctor = selectDoctor();
+        AdminCredentials creds = getAdminCredentials();
+        if (creds == null) {
+            System.out.println("Cannot send vital alert: Administrator credentials not provided.");
+            return;
+        }
+        List<String> recipients = new ArrayList<>();
+        recipients.add(doctor.getContactInfo());
+        AlertService alertService = new AlertService(emailNotification, recipients, creds.email, creds.password);
+        try {
+            new VitalAlert(patient, vital, alertService).checkVitals();
+            System.out.println("Alert sent to Dr. " + doctor.getName());
+        }
+        catch (NotificationException | VitalThresholdException e) {
+            System.out.println("Error sending vital alert: " + e.getMessage());
         }
     }
 
@@ -425,13 +408,15 @@ public class Main {
         LocalDateTime apptTime = getAppointmentTime();
         doctor.setAvailableTime(apptTime);
         patient.scheduleAppointment(apptID, apptTime, doctor, apptMgr);
-        doctor.manageAppointment(apptTime, patient, apptMgr, "approve");
+        if (!doctor.manageAppointment(apptTime, patient, apptMgr, "approve")) {
+            return;
+        }
         reminderService.addAppointment(new Appointment(apptID, apptTime, patient, doctor));
         System.out.println("Appointment scheduled!");
     }
 
     private static void provideFeedbackAndPrescription(Doctor doctor, Patient patient) {
-        MedicalHistory history = new MedicalHistory(patient);
+        MedicalHistory history = patient.getMedicalHistory();
         String comments = getFeedbackComments();
         Feedback feedback = new Feedback(patient, doctor, LocalDate.now(), comments);
         doctor.provideFeedback(feedback, history);
@@ -445,14 +430,13 @@ public class Main {
     private static VitalSign createVitalSign(Patient patient) {
         System.out.println("\n=== Upload Vitals ===");
         System.out.print("Enter Heart Rate: ");
-        double heartRate = scanner.nextDouble();
+        double heartRate = getDoubleInput();
         System.out.print("Enter Blood Pressure: ");
-        double bloodPressure = scanner.nextDouble();
+        double bloodPressure = getDoubleInput();
         System.out.print("Enter Body Temperature: ");
-        double bodyTemp = scanner.nextDouble();
+        double bodyTemp = getDoubleInput();
         System.out.print("Enter Oxygen Level: ");
-        double oxygenLevel = scanner.nextDouble();
-        scanner.nextLine();
+        double oxygenLevel = getDoubleInput();
         return new VitalSign(patient, heartRate, bloodPressure, bodyTemp, oxygenLevel, LocalDate.now());
     }
 
@@ -466,7 +450,11 @@ public class Main {
         int days = getIntInput();
         System.out.print("Enter Hour (0-23): ");
         int hour = getIntInput();
-        return LocalDateTime.now().plusDays(days).withHour(hour).withMinute(0);
+        while (hour < 0 || hour > 23) {
+            System.out.print("The hour must be between 0 and 23: ");
+            hour = getIntInput();
+        }
+        return LocalDateTime.now().plusDays(days).withHour(hour).truncatedTo(ChronoUnit.HOURS);
     }
 
     private static String getFeedbackComments() {
@@ -516,7 +504,7 @@ public class Main {
             message = scanner.nextLine();
         }
         try {
-            reminderService.getEmailNotification().sendNotification(message, recipient, senderEmail, senderPassword);
+            emailNotification.sendNotification(message, recipient, senderEmail, senderPassword);
             System.out.println("Email sent successfully to " + recipient);
         }
         catch (NotificationException e) {
@@ -581,19 +569,5 @@ public class Main {
         }
         System.out.println("Doctor not found. Try again!");
         return selectDoctor();
-    }
-
-    private static Administrator selectAdministrator() {
-        System.out.println("Select an Administrator by ID:");
-        for (Administrator a : admins) {
-            System.out.println(a.getUserID() + ": " + a.getName());
-        }
-        System.out.print("Enter Administrator ID: ");
-        String id = scanner.nextLine();
-        for (Administrator a : admins) {
-            if (a.getUserID().equals(id)) return a;
-        }
-        System.out.println("Admin not found. Try again!");
-        return selectAdministrator();
     }
 }

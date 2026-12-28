@@ -47,14 +47,16 @@ public class Doctor extends User {
         history.addFeedback(feedback);
     }
     
-    // Method for doctor to approve or deny appointmentss
-    public void manageAppointment(LocalDateTime time, Patient p, AppointmentManager manager, String action) {
+    // Method for doctor to approve or deny appointments.
+    // Returns true if the appointment was approved.
+    public boolean manageAppointment(LocalDateTime time, Patient p, AppointmentManager manager, String action) {
         if (action.equals("approve")) {
-            manager.approveAppointment(time, p, this);
+            return manager.approveAppointment(time, p, this);
         }
         else if (action.equals("cancel")) {
             System.out.println("Cancellation not fully implemented in this demo.");
         }
+        return false;
     }
     
     // Method for doctor to receive alerts

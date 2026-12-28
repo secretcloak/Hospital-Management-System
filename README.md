@@ -21,6 +21,7 @@ The system is organized into several packages, each handling specific functional
 - **EmergencyAlertSystem**: Manages emergency alerts, including `PanicButton` and `VitalAlert` for immediate and vital-based notifications.
 - **ChatVideoConsultation**: Handles chat (`ChatServer`, `ChatClient`) and video call (`VideoCall`) functionalities.
 - **NotificationsandReminders**: Implements email (`EmailNotification`) and SMS (`SMSNotification`) notifications, plus reminder services for appointments and medications.
+- **UserManagement**, **HealthDataHandling**, **AppointmentScheduling**, **DoctorPatientInteraction**: Users, vital signs, appointments, and feedback with prescriptions.
 - **Main**: The entry point (`Main.java`) with a console-based interface for user interaction.
 
 ### Key Classes and Interfaces
@@ -33,26 +34,25 @@ The system is organized into several packages, each handling specific functional
 - **ChatServer**: Stores and routes chat messages, supporting conversation history and unread message retrieval.
 - **VideoCall**: Generates meeting links and initiates video calls.
 - **EmailNotification**: Sends emails using JavaMail API with Gmail SMTP.
-- **ReminderService**: Manages appointment and medication reminders.
+- **ReminderService**: Emails patients about their future appointments and prescribed medication.
 - **Main**: Console-based UI for role selection (Administrator, Doctor, Patient) and menu-driven operations.
 
 ## Prerequisites
 
-- **Java 8 or higher**: Required to compile and run the application.
-- **JavaMail API**: Used for email notifications (included in dependencies).
+- **Java 17 or higher** and **Maven**.
 - **Gmail SMTP Credentials**:
-  - Set environment variables `SMTP_USERNAME` and `SMTP_PASSWORD` for default email notifications, or provide credentials manually.
+  - Set environment variables `SMTP_USERNAME` and `SMTP_PASSWORD` for the reminders. The menus ask for credentials for all other emails.
   - Use a Gmail App Password for authentication (not the regular Gmail password).
-- **Dependencies**:
-  - `javax.mail` for email functionality.
+
+Maven downloads the JavaMail library for you.
 
 ## Setup Instructions
 
 1. **Clone the Repository**:
 
    ```bash
-   git clone <repository-url>
-   cd rpms
+   git clone https://github.com/secretcloak/Hospital-Management-System.git
+   cd Hospital-Management-System
    ```
 
 2. **Set Environment Variables** (for email notifications):
@@ -62,16 +62,16 @@ The system is organized into several packages, each handling specific functional
    export SMTP_PASSWORD="your-gmail-app-password"
    ```
 
-3. **Compile the Code**:
+3. **Compile and Test**:
 
    ```bash
-   javac -cp .:lib/* Main/*.java
+   mvn verify
    ```
 
 4. **Run the Application**:
 
    ```bash
-   java -cp .:lib/* Main.Main
+   mvn -q exec:java
    ```
 
 5. **Interact with the Console**:
@@ -136,6 +136,7 @@ The system is organized into several packages, each handling specific functional
 - **Mock SMS**: `SMSNotification` only simulates sending SMS (prints to console).
 - **Video Calls**: Generates mock meeting links; actual video call implementation requires integration with a third-party service.
 - **Environment Variables**: Email notifications fail if `SMTP_USERNAME` or `SMTP_PASSWORD` are not set, unless credentials are provided manually.
+- **In-Memory Data**: Everything is lost when the program closes.
 - **Thread Safety**: `ChatServer` uses synchronized methods, but heavy concurrent usage may require further optimization.
 
 ## Future Improvements
