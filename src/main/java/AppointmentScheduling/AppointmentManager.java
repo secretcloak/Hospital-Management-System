@@ -7,7 +7,6 @@ import java.util.ArrayList;
 
 public class AppointmentManager {
     private ArrayList<Appointment> appointments = new ArrayList<>();
-    private static int appointmentCounter = 0;
     
     // Constructor
     public AppointmentManager(){
@@ -22,33 +21,37 @@ public class AppointmentManager {
         System.out.println("Requested " + newAppointment.getAppointmentID());
     }
     
-    // Method to approve the requested appointment of patient
-    public void approveAppointment(LocalDateTime time, Patient p, Doctor d){
+    // Method to approve the requested appointment of patient.
+    // Returns true if the appointment was approved.
+    public boolean approveAppointment(LocalDateTime time, Patient p, Doctor d){
         for (Appointment a : appointments){
             if (a.getAppointmentTime().equals(time) && a.getPatient().equals(p)
-                    && a.getDoctor().equals(d)) {
+                    && a.getDoctor().equals(d)
+                    && a.getAppointmentStatus().equals("Requested")) {
                 if (!a.getDoctor().getAvailableTime().contains(time)) {
                     a.setAppointmentStatus("Rejected");
                     System.out.println("Doctor not available at this time.");
-                    return;
+                    return false;
                 }
                 for (Appointment other : appointments) {
+                    // Only an approved appointment blocks the time slot
                     if (other != a && other.getDoctor().equals(d)
-                            && other.getAppointmentTime().equals(time) &&
-                            !other.getAppointmentStatus().equals("Canceled")){
+                            && other.getAppointmentTime().equals(time)
+                            && other.getAppointmentStatus().equals("Approved")){
                         a.setAppointmentStatus("Rejected");
                         System.out.println("Doctor has a conflicting"
                                 + " appointment.");
-                        return;
+                        return false;
                     }
                 }
                 a.setAppointmentStatus("Approved");
                 System.out.println("Appointment approved: " +
                         a.getAppointmentID());
-                return;
+                return true;
             }
         }
         System.out.println("No requested appointment to approve.");
+        return false;
     }
     
     // Method to cancel a certain appointment
